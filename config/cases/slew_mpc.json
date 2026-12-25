@@ -1,0 +1,9 @@
+{
+  "target_rpy_deg": [10.0, -15.0, 25.0],
+  "duration_s": 6.0,
+  "physics_dt_s": 0.02,
+  "control_dt_s": 0.1,
+  "horizon_steps": 20,
+  "torque_limit_nm": 0.005,
+  "momentum_limit_nms": 0.005
+}

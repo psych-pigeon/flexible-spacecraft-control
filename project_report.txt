@@ -1,0 +1,95 @@
+FLEXIBLE SPACECRAFT MODELING AND MODEL PREDICTIVE CONTROL
+
+1. Project aim
+
+The project developed a coupled rigid–flexible spacecraft simulation in SOFA and used it to evaluate reaction-wheel attitude control. The work progressed from a single-axis slew and fixed-relay handover to a three-axis reduced-order controller that recomputes its torque commands from SOFA measurements. The main closed-loop experiment is a fixed-attitude slew. The handover experiment provides a separate baseline for evaluating acquisition, dwell, energy, and pointing constraints.
+
+2. SOFA spacecraft model
+
+The plant consists of a free rigid spacecraft bus and four flexible tubular appendages. The bus properties were obtained by integrating the volume of the closed STL surface under a homogeneous solid assumption. At an illustrative density of 2,700 kg/m³, the bus mass is 3.013 kg. Its principal moments of inertia about its center of mass are approximately 0.02716, 0.02716, and 0.00793 kg·m². The bus state is expressed at its center of mass. The scene uses zero gravity and applies reaction-wheel torque to the rigid bus.
+
+Each tube is 600 mm long, with a 4.75 mm inner radius and a 5.00 mm outer radius. The default simulation uses a 9,216-tetrahedron mesh. The original Gmsh export contains 129,365 tetrahedra and was used for a modal frequency comparison. The mesh imports convert millimetres to metres. The appendages use a corotational tetrahedral finite-element model with lumped mass, a density of 2,700 kg/m³, a Young’s modulus of 69 GPa, a Poisson ratio of 0.33, and a stiffness-proportional Rayleigh damping coefficient of 0.0002 s. These are illustrative simulation parameters.
+
+The physical mount tags in the mesh identify the tube roots. A rigid mapping attaches the tagged nodes to the bus. A second mapping combines them with the free FEM nodes and transmits reaction forces back to the bus. The FEM strain diagnostic is the maximum absolute principal Green–Lagrange strain over the tetrahedra.
+
+3. Mechanical and viewer verification
+
+The rigid-body test applied a known torque from rest at two initial attitudes. The resulting world-frame angular accelerations agreed with the inertia-based calculation in both cases. A rigid transform of the appendage mesh produced only 7.05 × 10⁻¹³ strain in the strain calculation. A balanced torque pulse excited the appendages and produced a decaying strain response.
+
+An initial viewer test showed the bus rotating while the displayed tubes stayed in their starting positions. The FEM roots followed the bus, but the display did not refresh from the changing FEM coordinates. The appendage surface was connected to a SOFA IdentityMapping so the rendering updates with the deformation. At 2.0 s, with the bus rotated by 15.35°, the mounted FEM nodes matched the rigid transform to within 10⁻¹² m. A frame captured from the corrected viewer showed all four tubes rotating with the bus. The SOFA ImGui scene was also exercised with Play and Reset.
+
+4. Single-axis handover baseline
+
+The initial study commanded a 30° yaw slew using a quintic reference and feedforward plus proportional–derivative feedback on one reaction wheel. The nominal slew reference ran for 4 s. The relay window ran from 8 to 20 s and required 4 consecutive seconds within 0.1° of the target direction. The bus boresight is along body +X.
+
+The simulated link was acquired when the window opened at 8 s. The required dwell finished at 12 s, and the pointing error remained within tolerance through 20 s. Peak simulated appendage strain was 36.1 microstrain. Peak wheel power was 0.133 W, and wheel energy through dwell completion was 0.687 J. A repeat run produced identical configuration, telemetry, and summary files.
+
+5. Modal analysis and reduced model
+
+The modal analysis assembled the linearized stiffness and lumped mass from the FEM rest geometry. It included the free bus and the mount mapping in the coupled mass and stiffness matrices. Solving K phi = omega² M phi identified six rigid-body modes. The elastic modes were mass-normalized and checked against the eigenproblem.
+
+The six lowest elastic frequencies were 66.82, 66.82, 66.98, 66.98, 67.15, and 71.07 Hz on the coarse mesh. The corresponding six lowest frequencies on the original Gmsh mesh were 28.72, 29.03, 29.13, 29.27, 29.72, and 31.04 Hz. The discrepancy indicates that the modal frequencies are sensitive to mesh resolution.
+
+The lowest coarse modes showed weak coupling to yaw torque. For the three-axis reduced model, 48 candidate modes were ranked by their estimated strain response to torque on each axis. The six retained coarse-mesh modes were at 71.07, 71.07, 90.69, 416.85, 416.85, and 422.86 Hz. Each mode contributes an amplitude and a velocity, giving 12 flexible state components. The reduced predictor also carries rigid attitude, angular rate, and the three wheel momenta.
+
+6. Three-axis constrained handover
+
+A nominal CasADi/IPOPT planner was implemented and its three-axis torque sequence was applied to the full SOFA plant. The target attitude was roll 10°, pitch −15°, and yaw 25°, using an extrinsic XYZ convention. The plan covered acquisition at 8 s and dwell through 12 s. Its constraints included per-wheel torque and momentum limits, the scheduled wheel-power budget, a 3 J energy budget, a 200-microstrain limit on reconstructed linear strain at the planning nodes, and a 0.1° full-attitude tolerance during dwell.
+
+The SOFA replay had a maximum attitude error of 0.01725° during dwell and used 1.959 J by dwell completion. The peak sampled wheel power was 0.328 W. The SOFA strain peak was 47.2 microstrain. The reduced model predicted a peak reconstructed strain bound of about 0.122 microstrain. This difference is important when interpreting predicted constraint margins.
+
+7. Closed-loop MPC for a simple slew
+
+The preliminary closed-loop benchmark used a fixed target attitude and a six-second simulation. Every 0.1 s, the controller read the bus pose and angular velocity and the positions and velocities of all FEM nodes from SOFA. It removed the measured rigid motion from the appendage state and projected the remaining deformation and velocity onto the six retained modes. The MPC then solved a fresh two-second horizon of 20 control intervals. Only the first three-axis wheel torque was applied, and the process repeated using the next SOFA measurement. The SOFA physics step was 20 ms.
+
+The two hard actuator limits were 0.005 N·m motor torque magnitude per wheel and 0.005 N·m·s stored angular momentum magnitude per wheel. The objective penalized attitude error, angular rate, and torque effort, with additional terminal penalties on attitude error and rate. Strain, electrical power, and energy were recorded as diagnostics.
+
+The controller completed 60 updates. The attitude error fell from 31.78° to 0.00084°, and the final angular rate was 0.0211°/s. The wheel torque and momentum stayed within their configured limits. Wheel energy reached 1.301 J over six seconds. In the run with prediction logging, the median solve time was 12.3 ms and the maximum was 167.6 ms. The maximum exceeded the 100 ms control interval, so these measurements establish simulated closed-loop operation. Real-time execution remains to be evaluated.
+
+8. Prediction error logging and plots
+
+The prediction pipeline records the issued time and the predicted next state at each MPC update. It pairs that prediction with SOFA’s realized state 0.1 s later, after the same torque command has been applied. The plots show the predicted and measured attitude error to the target, the shortest angular separation between the predicted and measured quaternions, and signed differences in body-frame angular rate, wheel momentum, modal position, and modal velocity. The SOFA node measurements are projected onto the same mass-normalized basis for the modal comparison.
+
+All 60 prediction pairs were checked against the control timestamps and physics telemetry. The largest one-step attitude prediction error was 0.0228°, and the largest body-rate error norm was 0.00677°/s. The largest absolute modal position and velocity component differences were 5.05 × 10⁻⁷ m·√kg and 4.48 × 10⁻⁵ m·√kg/s, respectively. Wheel momentum agreed to floating-point precision under the shared momentum update. These results describe the first control interval of each solve. Validation over the entire two-second prediction horizon is a separate experiment.
+
+9. Comparison with LQR on the same slew
+
+A discrete infinite-horizon LQR was designed about the stationary three-axis target. Its gain uses the rigid rotation-vector error and rate together with all six modal amplitudes and rates. The local bus pointing, angular-rate, and normalized torque weights match the MPC stage cost. Every 0.1 s the LQR command is clipped to respect the per-wheel torque and momentum limits over the next hold. Both controllers started at rest on the same nonlinear SOFA plant.
+
+MPC entered and stayed within 0.1° through the end of the six-second run at 4.74 s, compared with 4.82 s for LQR. Final pointing errors were 0.000836° and 0.001271°, final angular speeds were 0.0211°/s and 0.0250°/s, and wheel energies were 1.3011 J and 1.2973 J, respectively. Both reached 5.00 mN·m torque and 5.00 mN·m·s momentum on at least one wheel. The peak strain diagnostics were 123.2 and 122.5 microstrain. Timing the controller after state projection gave median command times of 17.0 ms for MPC and 0.092 ms for LQR in the paired runs. The longest updates were 232.4 ms and 0.217 ms. The simulator waited for each command. On this nominal maneuver, LQR achieved similar pointing with substantially less computation.
+
+10. Interpretation and remaining validation
+
+A separate zero-torque spin test started the bus and free nodes at a compatible 0.4 rad/s spin about +Z and ran for 0.12 s. Peak simulated strain decreased from 97.1 to 24.5, 6.25, and 1.62 microstrain as the time step decreased from 20 to 10, 5, and 2.5 ms. The approximate fourfold reduction per halving shows substantial time-discretization error at the baseline step size. The mesh frequency comparison gives a separate reason to establish convergence before using the strain traces for quantitative structural conclusions or to calibrate robustness margins.
+
+The controller implemented so far is a nominal reduced-order MPC. The robust method described by Alora et al. uses a nonlinear spectral submanifold and two propagated error bounds, one for departure from the manifold and one for error in the reduced trajectory. Fitting that nonlinear model and estimating the bounds require excitation and independent validation data after the plant’s mesh and time step have been assessed. A formal spacecraft guarantee would additionally require a specified operating region, bounds that hold in that region, and verified terminal conditions compatible with the chosen maneuver and the spacecraft’s neutral rigid-body motion.
+
+11. Project files and reference
+
+Implementation files
+  scene.py                       SOFA plant, mount mappings, and viewer
+  run_study.py                   Single-axis baseline and rigid-body check
+  rom.py                         Modal extraction and selection
+  mpc.py                         Reduced predictor and optimization
+  lqr.py                         Discrete LQR with wheel limits
+  compare_slew.py                Matched telemetry comparison and plots
+  replay_plan.py                 Full-SOFA replay of the handover plan
+  run_slew_mpc.py                 Closed-loop slew and prediction logging
+  plot_slew_prediction.py        Prediction-error plots
+
+Selected artifacts, relative to the project directory
+  models/modal_rom_three_axis_v1.npz
+  report/slew_comparison.pdf
+  report/cad_assembly.png
+  report/cad_bus_detail.png
+  runs/paired_slew_mpc_v1/summary.json
+  runs/paired_slew_lqr_v1/summary.json
+  runs/20261206T092654.874168Z_fixed_target/summary.json
+  runs/nominal_mpc_three_axis_replay_v1/summary.json
+  runs/20261206T103110.543990Z_slew_mpc/summary.json
+  runs/20261206T103110.543990Z_slew_mpc/prediction_comparison.csv
+  runs/20261206T103110.543990Z_slew_mpc/prediction_errors.png
+
+The experiments used SOFA 26.06.00, the bundled SofaPython3 24.12.99, and Python 3.12. The README records the environment setup and reproduction commands.
+
+J. I. Alora, L. A. Pabon, J. Köhler, M. Cenedese, E. Schmerling, M. N. Zeilinger, G. Haller, and M. Pavone, “Robust Nonlinear Reduced-Order Model Predictive Control,” 62nd IEEE Conference on Decision and Control, 2023. DOI 10.1109/CDC49753.2023.10383243.

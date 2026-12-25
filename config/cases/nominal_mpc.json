@@ -1,0 +1,9 @@
+{
+  "control_dt_s": 0.1,
+  "acquisition_s": 8.0,
+  "torque_limit_nm": 0.005,
+  "momentum_limit_nms": 0.005,
+  "energy_limit_j": 3.0,
+  "strain_limit": 0.0002,
+  "target_rpy_deg": [10.0, -15.0, 25.0]
+}

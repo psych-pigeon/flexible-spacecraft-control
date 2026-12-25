@@ -1,0 +1,18 @@
+{
+  "mesh_scale_m": 0.001,
+  "bus_mesh": "assets/meshes/bus.stl",
+  "appendage_mesh": "assets/meshes/appendages_coarse.msh",
+  "bus_density_kg_m3": 2700.0,
+  "bus_mass_kg": 3.013154763878372,
+  "bus_com_m": [0.05, 0.05, 0.13769014],
+  "bus_inertia_per_mass_m2": [0.00901473557, 0.00901473557, 0.00263024256],
+  "boresight_body": [1, 0, 0],
+  "roll_reference_body": [0, 0, 1],
+  "appendage_density_kg_m3": 2700.0,
+  "young_modulus_pa": 69000000000.0,
+  "poisson_ratio": 0.33,
+  "rayleigh_stiffness_s": 0.0002,
+  "wheel_inertia_kg_m2": 0.0001,
+  "wheel_motor_efficiency": 0.8,
+  "wheel_idle_power_w": 0.05
+}
